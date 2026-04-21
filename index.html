@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobil Pet</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="sunrise">
+  <main class="app-shell">
+    <header class="hero">
+      <div class="hero-copy-block">
+        <p class="eyebrow">Virtual Pet Manager</p>
+        <h1>Mobil Pet</h1>
+        <p class="hero-copy">
+          A guided offline virtual pet game focused on care, budgeting, and clear program logic.
+          Raise your pet, manage expenses, shop between cheap and premium brands, and keep progress with copy-and-paste save codes.
+        </p>
+      </div>
+      <div class="hero-hud">
+        <div class="status-chip" id="presentationSummary">No pet created yet</div>
+        <div class="status-chip subtle-chip" id="difficultyBadge">Difficulty: Normal</div>
+        <div class="status-chip subtle-chip" id="themeBadge">Style: Sunrise Storybook</div>
+      </div>
+    </header>
+
+    <nav class="tab-bar" aria-label="Primary">
+      <button class="tab-button active" data-panel="home">Home</button>
+      <button class="tab-button" data-panel="play">Play Room</button>
+      <button class="tab-button" data-panel="market">Market Room</button>
+      <button class="tab-button" data-panel="work">Work Room</button>
+      <button class="tab-button" data-panel="saves">Save Room</button>
+      <button class="tab-button" data-panel="journal">Journal</button>
+      <button class="tab-button" data-panel="guide">Guide</button>
+    </nav>
+
+    <section class="panel active" id="home">
+      <div class="panel-grid panel-grid-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2>Adopt A Pet</h2>
+            <p>Add pets to one shared save file with a name, pet type, budget, difficulty, and interface style.</p>
+          </div>
+          <form id="setupForm" class="setup-form" novalidate>
+            <label>
+              Pet name
+              <input id="petName" name="petName" type="text" maxlength="18" placeholder="Mochi" required>
+            </label>
+            <div class="dual-field">
+              <label>
+                Pet type
+                <select id="petType" name="petType">
+                  <option value="dog">Dog</option>
+                  <option value="cat">Cat</option>
+                  <option value="bunny">Bunny</option>
+                  <option value="dragon">Mini Dragon</option>
+                </select>
+              </label>
+              <label>
+                Starting budget
+                <input id="petBudget" name="petBudget" type="number" min="25" max="500" step="1" value="120" required>
+              </label>
+            </div>
+            <label class="difficulty-wrap">
+              Game difficulty
+              <input id="difficultySlider" name="difficultySlider" type="range" min="0" max="2" step="1" value="1">
+            </label>
+            <div class="difficulty-strip">
+              <strong id="difficultyValue">Normal</strong>
+              <p id="difficultyDescription">Balanced decay, balanced costs, and balanced rewards.</p>
+            </div>
+            <label>
+              Interface style
+              <select id="themeSelect" name="themeSelect">
+                <option value="sunrise">Sunrise Storybook</option>
+                <option value="forest">Forest Camp</option>
+                <option value="arcade">Arcade Neon</option>
+              </select>
+            </label>
+            <div class="difficulty-strip">
+              <strong id="themeValue">Sunrise Storybook</strong>
+              <p id="themeDescription">Warm cards, soft paper colors, and a cozy presentation look.</p>
+            </div>
+            <button type="submit" class="primary-button">Add Pet To Save</button>
+            <p class="form-feedback" id="setupFeedback" role="status" aria-live="polite"></p>
+          </form>
+        </article>
+
+        <article class="card pet-stage-card">
+          <div class="card-header">
+            <h2>Your Pet Screen</h2>
+            <p>Appearance, mood, and growth change based on your choices.</p>
+          </div>
+          <div class="pet-stage">
+            <div class="pet-display" id="petDisplay" aria-live="polite">?</div>
+            <div class="pet-identity">
+              <h3 id="petIdentity">Waiting for adoption</h3>
+              <p id="petMoodLine">Create a pet to begin.</p>
+              <div class="helper-card compact-helper">
+                <h4 id="coachTitle">First step</h4>
+                <p id="coachText">Create a pet, then move to the Play Room to start caring for it.</p>
+              </div>
+            </div>
+          </div>
+          <div class="snapshot-grid">
+            <div class="snapshot-card">
+              <span class="snapshot-label">Day</span>
+              <strong id="dayCount">0</strong>
+            </div>
+            <div class="snapshot-card">
+              <span class="snapshot-label">Mood</span>
+              <strong id="moodValue">None</strong>
+            </div>
+            <div class="snapshot-card">
+              <span class="snapshot-label">Stage</span>
+              <strong id="stageValue">None</strong>
+            </div>
+            <div class="snapshot-card">
+              <span class="snapshot-label">Funds</span>
+              <strong id="budgetValue">$0</strong>
+            </div>
+            <div class="snapshot-card">
+              <span class="snapshot-label">Spent</span>
+              <strong id="spentValue">$0</strong>
+            </div>
+            <div class="snapshot-card">
+              <span class="snapshot-label">Badges</span>
+              <strong id="badgeValue">0</strong>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Pet Roster</h2>
+          <p>One save can hold multiple pets. Switch the active pet here before using the other rooms.</p>
+        </div>
+        <p class="roster-summary" id="rosterSummary">No pets in this save yet.</p>
+        <div class="roster-grid" id="petRoster"></div>
+      </article>
+    </section>
+
+    <section class="panel" id="play">
+      <div class="panel-grid panel-grid-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2>Play Room</h2>
+            <p>Basic care actions keep the pet healthy. Work and shopping happen in their own rooms.</p>
+          </div>
+          <div class="action-grid">
+            <button class="action-button" data-action="feed">
+              <span class="action-name">Feed Pet</span>
+              <span class="action-meta" data-action-meta="feed">Cost and effect</span>
+            </button>
+            <button class="action-button" data-action="play">
+              <span class="action-name">Play</span>
+              <span class="action-meta" data-action-meta="play">Cost and effect</span>
+            </button>
+            <button class="action-button" data-action="rest">
+              <span class="action-name">Rest</span>
+              <span class="action-meta" data-action-meta="rest">Cost and effect</span>
+            </button>
+            <button class="action-button" data-action="clean">
+              <span class="action-name">Clean</span>
+              <span class="action-meta" data-action-meta="clean">Cost and effect</span>
+            </button>
+            <button class="action-button" data-action="vet">
+              <span class="action-name">Vet Visit</span>
+              <span class="action-meta" data-action-meta="vet">Cost and effect</span>
+            </button>
+            <button class="action-button" data-action="healthCheck">
+              <span class="action-name">Health Check</span>
+              <span class="action-meta" data-action-meta="healthCheck">Reads current condition</span>
+            </button>
+            <button class="action-button secondary-button" data-action="openWork">
+              <span class="action-name">Open Work Room</span>
+              <span class="action-meta" data-action-meta="openWork">Play the mini-game to earn money</span>
+            </button>
+          </div>
+          <div class="helper-card result-card">
+            <h3>What just happened?</h3>
+            <p class="action-result" id="actionResult">Choose an action after creating a pet.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Status Dashboard</h2>
+            <p>These bars control the pet's reactions and give clear visual feedback.</p>
+          </div>
+          <div class="stats-grid" id="statsGrid"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="market">
+      <div class="panel-grid panel-grid-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2>Brand Shop</h2>
+            <p>Choose between budget, standard, and premium products. Better brands cost more but help more.</p>
+          </div>
+          <div class="shop-grid" id="shopGrid"></div>
+          <div class="helper-card result-card">
+            <h3>Store Update</h3>
+            <p class="action-result" id="storeFeedback">Create a pet to start shopping.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Budget and Rewards</h2>
+            <p>Show the judges how expenses are tracked across product categories.</p>
+          </div>
+          <div class="cost-list" id="costList"></div>
+          <div class="helper-card">
+            <h3>Budget Coach</h3>
+            <p id="budgetAdvice">Create a pet to see budget advice.</p>
+          </div>
+          <div class="badge-list">
+            <h3>Unlocked Badges</h3>
+            <ul id="badgeList"></ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="work">
+      <div class="panel-grid panel-grid-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2>Work Room Mini-Game</h2>
+            <p>Run a short shift by answering pet-shop tasks. Success earns spending money for your pet.</p>
+          </div>
+          <div class="mini-game-board">
+            <div class="mini-game-strip">
+              <div class="snapshot-card">
+                <span class="snapshot-label">Timer</span>
+                <strong id="shiftTimer">0s</strong>
+              </div>
+              <div class="snapshot-card">
+                <span class="snapshot-label" id="shiftScoreLabel">Correct</span>
+                <strong id="shiftScore">0</strong>
+              </div>
+              <div class="snapshot-card">
+                <span class="snapshot-label">Mistakes</span>
+                <strong id="shiftStrikes">0</strong>
+              </div>
+              <div class="snapshot-card">
+                <span class="snapshot-label">Potential Pay</span>
+                <strong id="shiftRewardPreview">$0</strong>
+              </div>
+            </div>
+            <div class="job-action-row">
+              <button id="startShiftButton" class="primary-button">Start Quiz Shift</button>
+              <button id="startToyShiftButton" class="secondary-button">Start Toy Toss Shift</button>
+            </div>
+            <div class="helper-card">
+              <h3 id="shiftPromptTitle">Shift Briefing</h3>
+              <p id="shiftPrompt">Create a pet, then start a shift to earn money.</p>
+            </div>
+            <div class="choice-grid" id="shiftChoices"></div>
+            <p class="form-feedback" id="shiftFeedback" role="status" aria-live="polite"></p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>How The Shift Works</h2>
+            <p>The mini-game gives the app a real earning system instead of free money.</p>
+          </div>
+          <ul class="help-list">
+            <li>Quiz Shift gives you several fast pet-store tasks to answer.</li>
+            <li>Toy Toss Shift lets you throw toys as fast as you can before time runs out.</li>
+            <li>Every correct answer or strong toy-toss streak increases your pay.</li>
+            <li>Two mistakes end the quiz shift early, but the toy-toss shift ends only when the timer expires.</li>
+            <li>Working lowers energy a little, so you still need to manage tradeoffs.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="saves">
+      <div class="stacked-layout">
+        <article class="card">
+          <div class="card-header">
+            <h2>Step 1: Export Current Save</h2>
+            <p>Create one long save line. Copy it into any note, text file, or pasted archive.</p>
+          </div>
+          <div class="save-stage">
+            <div class="save-actions">
+              <button id="exportSaveButton" class="primary-button">Generate Save Code</button>
+              <button id="addSaveToArchiveButton" class="secondary-button">Add Current Code To Archive</button>
+            </div>
+            <textarea id="saveCodeOutput" rows="5" readonly placeholder="Create a pet, then export a save code."></textarea>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Step 2: Paste Save Archive</h2>
+            <p>Paste multiple save lines here. The game will translate them into readable save options.</p>
+          </div>
+          <textarea id="saveArchiveInput" rows="9" placeholder="Paste save codes here, one per line."></textarea>
+          <div class="save-controls">
+            <button id="parseArchiveButton" class="primary-button">Translate Archive</button>
+            <button id="clearArchiveButton" class="secondary-button">Clear Archive</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Step 3: Load A Save</h2>
+            <p>Choose a translated save entry and load it back into the game.</p>
+          </div>
+          <label>
+            Decoded saves
+            <select id="saveSelection">
+              <option value="">No saves decoded yet</option>
+            </select>
+          </label>
+          <button id="loadSelectedSaveButton" class="primary-button">Load Selected Save</button>
+          <p class="form-feedback" id="saveFeedback" role="status" aria-live="polite"></p>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="journal">
+      <div class="panel-grid">
+        <article class="card">
+          <div class="card-header">
+            <h2>Care Report</h2>
+            <p>Use the report during the presentation to show output, logic, and data tracking.</p>
+          </div>
+          <label>
+            Report history view
+            <select id="historyFilter">
+              <option value="5">Last 5 events</option>
+              <option value="10">Last 10 events</option>
+              <option value="all">All events</option>
+            </select>
+          </label>
+          <div class="report-grid">
+            <div class="report-card">
+              <h3>Budget Summary</h3>
+              <ul id="spendingBreakdown"></ul>
+            </div>
+            <div class="report-card">
+              <h3>Growth Summary</h3>
+              <ul id="growthBreakdown"></ul>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Recent Events</h2>
+            <p>The event log helps explain the pet logic step by step.</p>
+          </div>
+          <ol id="historyList" class="history-list"></ol>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="guide">
+      <div class="panel-grid">
+        <article class="card help-card">
+          <div class="card-header">
+            <h2>How To Use The Program</h2>
+            <p>These instructions support the rubric and guide new users through the game.</p>
+          </div>
+          <ol class="help-list">
+            <li>Start on Home. Enter a pet name, choose a pet type, set a budget, choose a difficulty, and pick an interface style.</li>
+            <li>One save can hold multiple pets. Add more pets from Home and switch the active pet from the roster.</li>
+            <li>Use Play Room for core care actions like feeding, cleaning, resting, playing, and health checks.</li>
+            <li>Use Market Room to buy different brands of food, toys, cleaning supplies, and health care items.</li>
+            <li>Use Work Room to play a short mini-game and earn more money for pet care.</li>
+            <li>Use Save Room to generate a save code or translate a pasted archive of multiple save codes.</li>
+            <li>Use Journal to show the report output and recent event history during the presentation.</li>
+          </ol>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Action Guide</h2>
+            <p>Each system now has a clear purpose, so the player is not guessing.</p>
+          </div>
+          <ul class="help-list" id="actionGuideList">
+            <li>Basic care actions are fast, repeatable, and keep the pet balanced.</li>
+            <li>Market brands create real budget tradeoffs between cheap and premium care.</li>
+            <li>Work Room shifts give money only after the player completes a small challenge.</li>
+            <li>Reports and history make the data structures and logic easy to explain.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
