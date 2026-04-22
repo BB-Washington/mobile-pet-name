@@ -1,17 +1,17 @@
-"use strict";
+﻿"use strict";
 
 require("dotenv").config();
 
 const path = require("path");
+const fs = require("fs");
 const express = require("express");
 const helmet = require("helmet");
 const session = require("express-session");
-const PgSession = require("connect-pg-simple")(session);
+const FileStore = require("session-file-store")(session);
 
-const pool = require("./db/pool");
-const initDb = require("./db/init");
 const authRouter = require("./routes/auth");
 const savesRouter = require("./routes/saves");
+const { getDbPath } = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -21,23 +21,22 @@ if (!process.env.SESSION_SECRET) {
   console.warn("WARNING: SESSION_SECRET is not set. Using an insecure default for local dev only.");
 }
 
+const sessionsDir = path.join(path.dirname(getDbPath()), "sessions");
+if (!fs.existsSync(sessionsDir)) {
+  fs.mkdirSync(sessionsDir, { recursive: true });
+}
+
 app.set("trust proxy", 1);
-
-app.use(
-  helmet({
-    // Game is self-contained; tighten defaults but allow inline event handlers present in existing HTML.
-    contentSecurityPolicy: false
-  })
-);
-
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "128kb" }));
 
 app.use(
   session({
-    store: new PgSession({
-      pool,
-      tableName: "session",
-      createTableIfMissing: true
+    store: new FileStore({
+      path: sessionsDir,
+      ttl: 60 * 60 * 24 * 30,
+      retries: 2,
+      logFn: () => {}
     }),
     secret: process.env.SESSION_SECRET || "dev-insecure-secret-change-me",
     resave: false,
@@ -47,14 +46,13 @@ app.use(
       httpOnly: true,
       sameSite: "lax",
       secure: IS_PROD,
-      maxAge: 1000 * 60 * 60 * 24 * 30 // 30 days
+      maxAge: 1000 * 60 * 60 * 24 * 30
     }
   })
 );
 
 app.use("/api/auth", authRouter);
 app.use("/api/save", savesRouter);
-
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use((err, _req, res, _next) => {
@@ -63,17 +61,7 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Unexpected server error." });
 });
 
-async function start() {
-  try {
-    await initDb();
-  } catch (e) {
-    console.error("Failed to initialize database:", e);
-    process.exit(1);
-  }
-
-  app.listen(PORT, () => {
-    console.log(`Mobile Pet server listening on :${PORT}`);
-  });
-}
-
-start();
+app.listen(PORT, () => {
+  console.log(`Mobile Pet server listening on :${PORT}`);
+  console.log(`Data file: ${getDbPath()}`);
+});

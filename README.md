@@ -10,31 +10,35 @@ You can still open `public/index.html` directly in a browser to play offline usi
 
 ### With the Node.js server (cloud save)
 
-Requires Node.js 20+ and a local Postgres database.
+Requires Node.js 20+.
 
-1. Copy `.env.example` to `.env` and fill in `DATABASE_URL` and `SESSION_SECRET`.
-   - Generate a secret with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+1. Copy `.env.example` to `.env` and set `SESSION_SECRET`.
+   - Generate one with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 2. `npm install`
 3. `npm run dev` (auto-restart) or `npm start`
 4. Open http://localhost:3000
 
-The server auto-creates the `users`, `saves`, and `session` tables on first boot.
+The server writes user accounts, saves, and sessions to a local JSON file at `./data/db.json`. No external database required.
 
 ### Deploying to Railway (via GitHub)
 
 1. Push this folder to a GitHub repository.
-2. In Railway, create a new project → **Deploy from GitHub repo**.
-3. In the same project, click **+ New → Database → Add PostgreSQL**. Railway injects `DATABASE_URL` automatically.
-4. In the web service **Variables** tab add:
+2. In Railway, create a new project → **Deploy from GitHub repo** → pick your repo.
+3. Click your service → **Settings** → **Volumes** → **+ New Volume**:
+   - **Mount path**: `/data`
+   - Accept default size.
+4. Go to the **Variables** tab and add:
    - `SESSION_SECRET` — a long random string (48+ chars).
    - `NODE_ENV` — `production`
-5. Railway auto-detects `package.json` and runs `npm start`. The game will be available on the generated public URL.
-6. Subsequent pushes to the default branch redeploy automatically.
+   - `DB_PATH` — `/data/db.json`
+5. **Settings → Networking → Generate Domain** to get a public URL.
+6. Subsequent pushes to the default branch redeploy automatically. The volume keeps `/data/db.json` and session files intact across deploys.
 
 Notes:
-- `NODE_ENV=production` enables secure cookies and TLS-enabled Postgres connections, which Railway requires.
-- Session data lives in a Postgres `session` table, so it persists across redeploys.
-- Saves are stored as JSONB keyed by `user_id` — last-write-wins, no merge.
+- `NODE_ENV=production` enables secure cookies (required for HTTPS behind Railway).
+- The volume is the only thing keeping your data between deploys — do not delete it.
+- Saves are written last-write-wins; no multi-device merge.
+- If you outgrow the JSON file (heavy concurrency, big data), the natural upgrade is to swap the `loadDb` / `updateDb` helpers in `db.js` for SQLite or Postgres.
 
 ### Gameplay
 
@@ -76,7 +80,7 @@ The app works without a backend.
 - `public/script.js`: pet logic, market system, mini-game logic, validation, reporting, and save translation
 - `public/api.js`: thin `fetch` wrapper (`window.CloudAPI`) for auth and cloud save
 - `server.js`: Express app entry point
-- `db/`: Postgres pool + schema + idempotent init
+- `db.js`: tiny `loadDb` / `updateDb` helpers backed by a JSON file (`./data/db.json`)
 - `routes/`: `auth.js` (register/login/logout/me) and `saves.js` (GET/PUT/DELETE)
 - `middleware/`: `requireAuth.js` and `validateSave.js`
 - `Procfile`, `.env.example`, `.gitignore`: deployment helpers

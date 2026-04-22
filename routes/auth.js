@@ -1,9 +1,9 @@
-"use strict";
+﻿"use strict";
 
 const express = require("express");
 const bcrypt = require("bcrypt");
 const rateLimit = require("express-rate-limit");
-const pool = require("../db/pool");
+const { loadDb, updateDb } = require("../db");
 
 const router = express.Router();
 
@@ -20,10 +20,10 @@ const authLimiter = rateLimit({
 
 function validateCredentials(username, password) {
   if (typeof username !== "string" || !USERNAME_RE.test(username)) {
-    return "Username must be 3–20 letters, numbers, or underscores.";
+    return "Username must be 3-20 letters, numbers, or underscores.";
   }
   if (typeof password !== "string" || password.length < 8 || password.length > 100) {
-    return "Password must be 8–100 characters.";
+    return "Password must be 8-100 characters.";
   }
   return null;
 }
@@ -36,11 +36,22 @@ router.post("/register", authLimiter, async (req, res) => {
   const lower = username.toLowerCase();
   try {
     const hash = await bcrypt.hash(password, BCRYPT_COST);
-    const { rows } = await pool.query(
-      "INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id, username",
-      [lower, hash]
-    );
-    const user = rows[0];
+    const user = await updateDb(async (db) => {
+      if (db.users.some((u) => u.username === lower)) {
+        const dup = new Error("DUP");
+        dup.code = "DUP";
+        throw dup;
+      }
+      const newUser = {
+        id: db.nextUserId,
+        username: lower,
+        password_hash: hash,
+        created_at: new Date().toISOString()
+      };
+      db.users.push(newUser);
+      db.nextUserId += 1;
+      return newUser;
+    });
     req.session.regenerate((regenErr) => {
       if (regenErr) return res.status(500).json({ error: "Session error." });
       req.session.userId = user.id;
@@ -48,7 +59,7 @@ router.post("/register", authLimiter, async (req, res) => {
       res.status(201).json({ username: user.username });
     });
   } catch (e) {
-    if (e && e.code === "23505") {
+    if (e && e.code === "DUP") {
       return res.status(409).json({ error: "Username is already taken." });
     }
     console.error("register error", e);
@@ -63,11 +74,8 @@ router.post("/login", authLimiter, async (req, res) => {
 
   const lower = username.toLowerCase();
   try {
-    const { rows } = await pool.query(
-      "SELECT id, username, password_hash FROM users WHERE username = $1",
-      [lower]
-    );
-    const user = rows[0];
+    const db = await loadDb();
+    const user = db.users.find((u) => u.username === lower);
     const hash = user ? user.password_hash : "$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidinv";
     const ok = await bcrypt.compare(password, hash);
     if (!user || !ok) {

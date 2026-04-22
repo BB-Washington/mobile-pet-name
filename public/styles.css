@@ -1323,6 +1323,7 @@ body[data-theme="arcade"] .float-text--done  { color: #00b8d9; }
   padding: 0.3rem 0.6rem;
   border-radius: 999px;
 }
+.account-pill-menu[hidden] { display: none; }
 .account-username { font-weight: 700; }
 .account-cloud-status {
   font-size: 0.8rem;
