@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile Pet</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="sunrise">
+  <main class="app-shell">
+    <header class="hero">
+      <div class="hero-copy-block">
+        <p class="eyebrow">Virtual Pet Manager</p>
+        <h1>Mobile Pet</h1>
+        <p class="hero-copy">
+          A guided offline virtual pet game focused on care, budgeting, and clear program logic.
+          Raise your pet, manage expenses, shop between cheap and premium brands, and keep progress with copy-and-paste save codes.
+        </p>
+      </div>
+      <div class="hero-hud">
+        <div class="status-chip" id="presentationSummary">No pet created yet</div>
+        <div class="status-chip subtle-chip" id="difficultyBadge">Difficulty: Normal</div>
+        <div class="status-chip subtle-chip" id="themeBadge">Style: Sunrise Storybook</div>
+        <div class="account-pill" id="accountPill">
+          <button type="button" class="account-pill-btn" id="openAuthModal">Sign in</button>
+          <div class="account-pill-menu" id="accountMenu" hidden>
+            <span class="account-username" id="accountUsername"></span>
+            <span class="account-cloud-status" id="cloudStatus" aria-live="polite"></span>
+            <button type="button" class="account-pill-btn secondary" id="syncNowButton">Sync now</button>
+            <button type="button" class="account-pill-btn secondary" id="logoutButton">Log out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Auth Modal -->
+    <div class="adopt-modal-backdrop" id="authModalBackdrop" aria-hidden="true">
+      <div class="adopt-modal" role="dialog" aria-labelledby="authModalTitle">
+        <div class="adopt-modal-header">
+          <h2 id="authModalTitle">☁ Cloud Save Account</h2>
+          <button class="modal-close-btn" id="closeAuthModal" aria-label="Close">✕</button>
+        </div>
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">Sign in</button>
+          <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">Create account</button>
+        </div>
+        <form id="authForm" class="setup-form" novalidate>
+          <label>
+            Username
+            <input id="authUsername" name="authUsername" type="text" maxlength="20" autocomplete="username" required>
+          </label>
+          <label>
+            Password
+            <input id="authPassword" name="authPassword" type="password" minlength="8" maxlength="100" autocomplete="current-password" required>
+          </label>
+          <p class="auth-hint" id="authHint">3–20 letters, numbers, or underscores. Password at least 8 characters.</p>
+          <p class="auth-feedback" id="authFeedback" role="alert"></p>
+          <button type="submit" class="primary-button" id="authSubmit">Sign in</button>
+          <p class="auth-hint">Playing offline works without an account — logging in just syncs your save to the cloud.</p>
+        </form>
+      </div>
+    </div>
+
+    <nav class="tab-bar" aria-label="Primary">
+      <button class="tab-button active" data-panel="home">Home</button>
+      <button class="tab-button" data-panel="play">Play Room</button>
+      <button class="tab-button" data-panel="market">Market Room</button>
+      <button class="tab-button" data-panel="work">Work Room</button>
+      <button class="tab-button" data-panel="saves">Save Room</button>
+      <button class="tab-button" data-panel="journal">Journal</button>
+      <button class="tab-button" data-panel="guide">Help &amp; Guide</button>
+      <button class="tab-button" data-panel="settings">⚙ Settings</button>
+    </nav>
+
+    <!-- Pet Creation Modal -->
+    <div class="adopt-modal-backdrop" id="adoptModalBackdrop" aria-hidden="true">
+      <div class="adopt-modal" role="dialog" aria-labelledby="adoptModalTitle">
+        <div class="adopt-modal-header">
+          <h2 id="adoptModalTitle">🐾 Adopt A Pet</h2>
+          <button class="modal-close-btn" id="closeAdoptModal" aria-label="Close">✕</button>
+        </div>
+        <form id="setupForm" class="setup-form" novalidate>
+          <label>
+            Pet name
+            <input id="petName" name="petName" type="text" maxlength="18" placeholder="Mochi" required>
+          </label>
+          <div class="dual-field">
+            <label>
+              Pet type
+              <select id="petType" name="petType">
+                <option value="dog">🐶 Dog</option>
+                <option value="cat">🐱 Cat</option>
+                <option value="bunny">🐰 Bunny</option>
+                <option value="dragon">🐲 Mini Dragon</option>
+              </select>
+            </label>
+            <label>
+              Starting budget
+              <input id="petBudget" name="petBudget" type="number" min="25" max="500" step="1" value="120" required>
+            </label>
+          </div>
+          <p class="settings-hint">Change theme &amp; difficulty in the <button type="button" class="inline-link-btn" data-goto="settings">⚙ Settings tab</button>.</p>
+          <button type="submit" class="primary-button">Add Pet To Save</button>
+          <p class="form-feedback" id="setupFeedback" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+
+    <section class="panel active" id="home">
+
+      <!-- Pet Dashboard -->
+      <div class="pet-dashboard">
+        <div class="pet-dashboard-main card pet-stage-card">
+          <div class="pet-dash-top">
+            <div class="pet-display" id="petDisplay" aria-live="polite">?</div>
+            <div class="pet-dash-info">
+              <h2 id="petIdentity">No pet yet</h2>
+              <p id="petMoodLine" class="pet-mood-line">Adopt a pet to begin.</p>
+              <div class="pet-dash-chips">
+                <span class="dash-chip"><span class="dash-chip-label">Stage</span> <strong id="stageValue">—</strong></span>
+                <span class="dash-chip"><span class="dash-chip-label">Day</span> <strong id="dayCount">0</strong></span>
+                <span class="dash-chip"><span class="dash-chip-label">Mood</span> <strong id="moodValue">—</strong></span>
+                <span class="dash-chip"><span class="dash-chip-label">Funds</span> <strong id="budgetValue">$0</strong></span>
+                <span class="dash-chip"><span class="dash-chip-label">Spent</span> <strong id="spentValue">$0</strong></span>
+                <span class="dash-chip"><span class="dash-chip-label">Badges</span> <strong id="badgeValue">0</strong></span>
+              </div>
+            </div>
+          </div>
+          <div id="petStatsPreview" class="pet-stats-preview"></div>
+          <div class="helper-card compact-helper">
+            <h4 id="coachTitle">First step</h4>
+            <p id="coachText">Create a pet using the button below, then visit Play Room to start caring for it.</p>
+          </div>
+        </div>
+
+        <!-- Room Shortcut Cards -->
+        <div class="room-shortcuts">
+          <button class="shortcut-card" data-goto="play">
+            <span class="shortcut-icon">🎮</span>
+            <span class="shortcut-name">Play Room</span>
+            <span class="shortcut-desc">Feed, play, rest &amp; clean</span>
+          </button>
+          <button class="shortcut-card" data-goto="work">
+            <span class="shortcut-icon">📋</span>
+            <span class="shortcut-name">Quiz Shift</span>
+            <span class="shortcut-desc">Answer questions to earn money</span>
+          </button>
+          <button class="shortcut-card" data-goto="work">
+            <span class="shortcut-icon">🧸</span>
+            <span class="shortcut-name">Toy Toss</span>
+            <span class="shortcut-desc">Tap fast to earn money</span>
+          </button>
+          <button class="shortcut-card" data-goto="market">
+            <span class="shortcut-icon">🛒</span>
+            <span class="shortcut-name">Market</span>
+            <span class="shortcut-desc">Buy food, toys &amp; supplies</span>
+          </button>
+          <button class="shortcut-card" data-goto="saves">
+            <span class="shortcut-icon">💾</span>
+            <span class="shortcut-name">Save Game</span>
+            <span class="shortcut-desc">Export or load a save code</span>
+          </button>
+          <button class="shortcut-card" data-goto="journal">
+            <span class="shortcut-icon">📓</span>
+            <span class="shortcut-name">Journal</span>
+            <span class="shortcut-desc">View care report &amp; history</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom row: adopt button + roster -->
+      <div class="home-bottom-row">
+        <button class="primary-button adopt-open-btn" id="openAdoptModal">🐾 Adopt / Add New Pet</button>
+        <article class="card roster-card-section">
+          <div class="card-header">
+            <h2>Pet Roster</h2>
+            <p>Switch active pet here.</p>
+          </div>
+          <p class="roster-summary" id="rosterSummary">No pets yet.</p>
+          <div class="roster-grid" id="petRoster"></div>
+        </article>
+      </div>
+
+    </section>
+
+    <section class="panel" id="play">
+      <div class="panel-grid panel-grid-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2>Play Room</h2>
+            <p>Basic care actions keep the pet healthy. Work and shopping happen in their own rooms.</p>
+          </div>
+          <p class="action-section-label">Daily Care</p>
+          <div class="action-grid">
+            <button class="action-button" data-action="feed">
+              <span class="action-icon">🍖</span>
+              <span class="action-name">Feed Pet</span>
+              <span class="action-meta" data-action-meta="feed">Boosts nutrition &amp; happiness</span>
+            </button>
+            <button class="action-button" data-action="play">
+              <span class="action-icon">🎾</span>
+              <span class="action-name">Play</span>
+              <span class="action-meta" data-action-meta="play">Raises happiness, uses energy</span>
+            </button>
+            <button class="action-button" data-action="rest">
+              <span class="action-icon">😴</span>
+              <span class="action-name">Rest</span>
+              <span class="action-meta" data-action-meta="rest">Restores energy over time</span>
+            </button>
+            <button class="action-button" data-action="clean">
+              <span class="action-icon">🛁</span>
+              <span class="action-name">Clean</span>
+              <span class="action-meta" data-action-meta="clean">Improves cleanliness &amp; mood</span>
+            </button>
+          </div>
+          <p class="action-section-label" style="margin-top:1.1rem">Health &amp; Work</p>
+          <div class="action-grid">
+            <button class="action-button" data-action="vet">
+              <span class="action-icon">🏥</span>
+              <span class="action-name">Vet Visit</span>
+              <span class="action-meta" data-action-meta="vet">Costs money, heals &amp; boosts health</span>
+            </button>
+            <button class="action-button" data-action="healthCheck">
+              <span class="action-icon">🩺</span>
+              <span class="action-name">Health Check</span>
+              <span class="action-meta" data-action-meta="healthCheck">Free — reads current condition</span>
+            </button>
+            <button class="action-button secondary-button full-width-action" data-action="openWork">
+              <span class="action-icon">💼</span>
+              <span class="action-name">Go To Work Room</span>
+              <span class="action-meta" data-action-meta="openWork">Play a mini-game shift to earn money</span>
+            </button>
+          </div>
+          <div class="helper-card result-card">
+            <h3>What just happened?</h3>
+            <p class="action-result" id="actionResult">Choose an action after creating a pet.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Status Dashboard</h2>
+            <p>These bars control the pet's reactions and give clear visual feedback.</p>
+          </div>
+          <div class="stats-grid" id="statsGrid"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="market">
+      <div class="panel-grid panel-grid-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2>Brand Shop</h2>
+            <p>Choose between budget, standard, and premium products. Better brands cost more but help more.</p>
+          </div>
+          <div class="shop-grid" id="shopGrid"></div>
+          <div class="helper-card result-card">
+            <h3>Store Update</h3>
+            <p class="action-result" id="storeFeedback">Create a pet to start shopping.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Budget and Rewards</h2>
+            <p>Show the judges how expenses are tracked across product categories.</p>
+          </div>
+          <div class="cost-list" id="costList"></div>
+          <div class="helper-card">
+            <h3>Budget Coach</h3>
+            <p id="budgetAdvice">Create a pet to see budget advice.</p>
+          </div>
+          <div class="badge-list">
+            <h3>Unlocked Badges</h3>
+            <ul id="badgeList"></ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="work">
+      <div class="panel-grid panel-grid-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2>Work Room Mini-Game</h2>
+            <p>Run a short shift by answering pet-shop tasks. Success earns spending money for your pet.</p>
+          </div>
+          <div class="mini-game-board">
+            <div class="mini-game-strip">
+              <div class="snapshot-card">
+                <span class="snapshot-label">Timer</span>
+                <strong id="shiftTimer">0s</strong>
+              </div>
+              <div class="snapshot-card">
+                <span class="snapshot-label" id="shiftScoreLabel">Correct</span>
+                <strong id="shiftScore">0</strong>
+              </div>
+              <div class="snapshot-card">
+                <span class="snapshot-label">Mistakes</span>
+                <strong id="shiftStrikes">0</strong>
+              </div>
+              <div class="snapshot-card">
+                <span class="snapshot-label">Potential Pay</span>
+                <strong id="shiftRewardPreview">$0</strong>
+              </div>
+            </div>
+            <div class="job-action-row">
+              <button id="startShiftButton" class="primary-button">Start Quiz Shift</button>
+              <button id="startToyShiftButton" class="secondary-button">Start Toy Toss Shift</button>
+            </div>
+            <div class="helper-card">
+              <h3 id="shiftPromptTitle">Shift Briefing</h3>
+              <p id="shiftPrompt">Create a pet, then start a shift to earn money.</p>
+            </div>
+            <div class="choice-grid" id="shiftChoices"></div>
+            <p class="form-feedback" id="shiftFeedback" role="status" aria-live="polite"></p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>How The Shift Works</h2>
+            <p>Shifts are how your pet earns money. There are two types — choose based on your playstyle.</p>
+          </div>
+          <div class="shift-explain-grid">
+            <div class="shift-type-card">
+              <h3>📋 Quiz Shift</h3>
+              <p>Answer pet-store trivia questions quickly. Each correct answer increases your pay. <strong>Two wrong answers ends the shift early.</strong> Great for focused play.</p>
+            </div>
+            <div class="shift-type-card">
+              <h3>🧸 Toy Toss Shift</h3>
+              <p>Tap the toss button as fast as you can before the timer runs out. No wrong answers — just speed. <strong>Ends when the timer expires.</strong> Great for quick money.</p>
+            </div>
+          </div>
+          <ul class="help-list" style="margin-top:1rem">
+            <li>Every successful action (correct answer or toss) raises your potential payout shown in the strip above.</li>
+            <li>Working lowers your pet's energy — plan around rest so stats don't drop too low.</li>
+            <li>Better quiz performance = bigger payout multiplier at the end of the shift.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="saves">
+      <div class="stacked-layout">
+        <article class="card">
+          <div class="card-header">
+            <h2>Step 1: Export Current Save</h2>
+            <p>Create one long save line. Copy it into any note, text file, or pasted archive.</p>
+          </div>
+          <div class="save-stage">
+            <div class="save-actions">
+              <button id="exportSaveButton" class="primary-button">Generate Save Code</button>
+              <button id="addSaveToArchiveButton" class="secondary-button">Add Current Code To Archive</button>
+            </div>
+            <textarea id="saveCodeOutput" rows="5" readonly placeholder="Create a pet, then export a save code."></textarea>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Step 2: Paste Save Archive</h2>
+            <p>Paste multiple save lines here. The game will translate them into readable save options.</p>
+          </div>
+          <textarea id="saveArchiveInput" rows="9" placeholder="Paste save codes here, one per line."></textarea>
+          <div class="save-controls">
+            <button id="parseArchiveButton" class="primary-button">Translate Archive</button>
+            <button id="clearArchiveButton" class="secondary-button">Clear Archive</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Step 3: Load A Save</h2>
+            <p>Choose a translated save entry and load it back into the game.</p>
+          </div>
+          <label>
+            Decoded saves
+            <select id="saveSelection">
+              <option value="">No saves decoded yet</option>
+            </select>
+          </label>
+          <button id="loadSelectedSaveButton" class="primary-button">Load Selected Save</button>
+          <p class="form-feedback" id="saveFeedback" role="status" aria-live="polite"></p>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="journal">
+      <div class="panel-grid">
+        <article class="card">
+          <div class="card-header">
+            <h2>Care Report</h2>
+            <p>Use the report during the presentation to show output, logic, and data tracking.</p>
+          </div>
+          <label>
+            Report history view
+            <select id="historyFilter">
+              <option value="5">Last 5 events</option>
+              <option value="10">Last 10 events</option>
+              <option value="all">All events</option>
+            </select>
+          </label>
+          <div class="report-grid">
+            <div class="report-card">
+              <h3>Budget Summary</h3>
+              <ul id="spendingBreakdown"></ul>
+            </div>
+            <div class="report-card">
+              <h3>Growth Summary</h3>
+              <ul id="growthBreakdown"></ul>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Recent Events</h2>
+            <p>The event log helps explain the pet logic step by step.</p>
+          </div>
+          <ol id="historyList" class="history-list"></ol>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="guide">
+      <div class="help-layout">
+
+        <article class="card">
+          <div class="card-header">
+            <h2>🚀 Quick Start</h2>
+            <p>New to Mobile Pet? Follow these steps to get going.</p>
+          </div>
+          <ol class="help-list">
+            <li><strong>Go to ⚙ Settings</strong> — pick your interface style (theme) and game difficulty first.</li>
+            <li><strong>Go to Home</strong> — enter your pet's name, type, and starting budget, then click <em>Add Pet To Save</em>.</li>
+            <li><strong>Go to Play Room</strong> — use daily care buttons (Feed, Play, Rest, Clean) to keep your pet happy and healthy.</li>
+            <li><strong>Run low on money?</strong> Go to the Work Room and complete a shift (Quiz or Toy Toss) to earn more.</li>
+            <li><strong>Want better results?</strong> Visit Market Room to buy premium food, toys, or health supplies.</li>
+            <li><strong>Save your progress</strong> using Save Room — generate a code and copy it somewhere safe.</li>
+            <li><strong>Review your progress</strong> in the Journal — it tracks spending, growth, and all events.</li>
+          </ol>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>🗂 Rooms Explained</h2>
+            <p>Each tab in the nav bar is a room with a specific purpose.</p>
+          </div>
+          <div class="rooms-explain-grid">
+            <div class="room-explain-card">
+              <h3>🏠 Home</h3>
+              <p>Create and manage pets. One save file can hold multiple pets. Switch the active pet from the Roster section at the bottom of this tab.</p>
+            </div>
+            <div class="room-explain-card">
+              <h3>🎮 Play Room</h3>
+              <p>Core care hub. Feed, play, rest, and clean your pet here. Watch the Status Dashboard on the right to see how each action changes the stat bars.</p>
+            </div>
+            <div class="room-explain-card">
+              <h3>🛒 Market Room</h3>
+              <p>Buy food, toys, and health supplies. Budget brands are cheap but give smaller boosts. Premium brands cost more but show bigger improvements.</p>
+            </div>
+            <div class="room-explain-card">
+              <h3>💼 Work Room</h3>
+              <p>Earn money through mini-game shifts. Quiz Shift tests pet-store knowledge. Toy Toss Shift rewards speed. Both give your pet spending money.</p>
+            </div>
+            <div class="room-explain-card">
+              <h3>💾 Save Room</h3>
+              <p>Export a save code to copy-and-paste anywhere. Paste old codes back to reload a previous save. Works offline without any account needed.</p>
+            </div>
+            <div class="room-explain-card">
+              <h3>📓 Journal</h3>
+              <p>See a full care report: budget breakdown by category, growth summary, and a timestamped log of every action taken with your pet.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>📊 Stats Explained</h2>
+            <p>Your pet has five stats shown as progress bars in the Play Room dashboard.</p>
+          </div>
+          <div class="stats-explain-grid">
+            <div class="stat-explain-row"><span class="stat-tag">🍖 Nutrition</span><p>Drops over time. Raise it by feeding your pet or buying food from the Market.</p></div>
+            <div class="stat-explain-row"><span class="stat-tag">⚡ Energy</span><p>Used by play and depleted by work shifts. Restore it by using the Rest action.</p></div>
+            <div class="stat-explain-row"><span class="stat-tag">🛁 Cleanliness</span><p>Slowly decreases each day. Use Clean or buy cleaning supplies to raise it back up.</p></div>
+            <div class="stat-explain-row"><span class="stat-tag">❤️ Health</span><p>Drops if other stats stay low for too long. Restore with a Vet Visit or health supply.</p></div>
+            <div class="stat-explain-row"><span class="stat-tag">😄 Happiness</span><p>Tied to overall care quality. Play, good food, and cleanliness all improve happiness.</p></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>💡 Tips &amp; Tricks</h2>
+            <p>Get the most out of the game with these strategies.</p>
+          </div>
+          <ul class="help-list" id="actionGuideList">
+            <li><strong>Balance is key.</strong> Neglecting one stat for too long will drag down health and happiness even if other stats are high.</li>
+            <li><strong>Work before shopping.</strong> Complete a shift first to build up funds, then buy premium supplies for a bigger stat boost.</li>
+            <li><strong>Quiz Shift tip:</strong> Take your time on questions — accuracy pays better than rushing through wrong answers.</li>
+            <li><strong>Watch the coach card</strong> on the Home tab pet screen — it changes as your pet's situation changes and gives real-time advice.</li>
+            <li><strong>Use the Journal</strong> during presentations to show clear data tracking and spending categories to judges.</li>
+            <li><strong>Hard difficulty</strong> is a challenge mode — stats fall faster and care costs more, but rewards are smaller too.</li>
+          </ul>
+        </article>
+
+        <article class="card ai-help-placeholder">
+          <div class="card-header">
+            <h2>🤖 AI Help Assistant <span class="coming-soon-tag">Coming Soon</span></h2>
+            <p>A connected AI assistant will be available here to answer questions about your pet, give care advice, and explain game mechanics in plain language.</p>
+          </div>
+          <div class="ai-placeholder-body">
+            <div class="ai-chat-preview">
+              <div class="ai-bubble ai-bubble-bot">Hi! I'm the Mobile Pet assistant. Once I'm connected, you can ask me anything — like "What should I do if my pet's health is low?" or "How do I earn more money faster?"</div>
+              <div class="ai-bubble ai-bubble-user">How do I raise my pet's happiness?</div>
+              <div class="ai-bubble ai-bubble-bot">Great question! Playing with your pet and keeping their nutrition and cleanliness high are the fastest ways. Check the Play Room and try buying a toy from the Market!</div>
+            </div>
+            <p class="ai-disclaimer">This feature requires a server connection. It is planned for a future update.</p>
+          </div>
+        </article>
+
+      </div>
+    </section>
+  </main>
+
+    <section class="panel" id="settings">
+      <div class="panel-grid">
+
+        <article class="card">
+          <div class="card-header">
+            <h2>🎨 Appearance</h2>
+            <p>Pick the visual style for the whole app. The change applies immediately — try each one to see what fits you best.</p>
+          </div>
+          <label>
+            Interface style
+            <select id="themeSelect" name="themeSelect">
+              <option value="sunrise">Sunrise Storybook</option>
+              <option value="forest">Forest Camp</option>
+              <option value="arcade">Arcade Neon</option>
+            </select>
+          </label>
+          <div class="difficulty-strip settings-preview-strip">
+            <strong id="themeValue">Sunrise Storybook</strong>
+            <p id="themeDescription">Warm cards, soft paper colors, and a cozy presentation look.</p>
+          </div>
+          <div class="theme-swatch-row">
+            <div class="theme-swatch swatch-sunrise" title="Sunrise Storybook"></div>
+            <div class="theme-swatch swatch-forest" title="Forest Camp"></div>
+            <div class="theme-swatch swatch-arcade" title="Arcade Neon"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>🎮 Game Difficulty</h2>
+            <p>Controls how fast stats decay, how much care costs, and how much work pays. This affects all pets you create going forward.</p>
+          </div>
+          <div class="difficulty-level-cards">
+            <div class="diff-level-card">
+              <strong>🌸 Cozy</strong>
+              <p>Slower stat decay, cheaper care costs, stronger work rewards. Best for relaxed play or first-time players.</p>
+            </div>
+            <div class="diff-level-card">
+              <strong>⚖️ Normal</strong>
+              <p>Balanced decay, costs, and rewards. A fair challenge that matches most skill levels.</p>
+            </div>
+            <div class="diff-level-card">
+              <strong>🔥 Challenge</strong>
+              <p>Faster decay, more expensive care, smaller rewards. Requires active management and smart budgeting.</p>
+            </div>
+          </div>
+          <label class="difficulty-wrap" style="margin-top:1.2rem">
+            Select difficulty
+            <input id="difficultySlider" name="difficultySlider" type="range" min="0" max="2" step="1" value="1">
+          </label>
+          <div class="difficulty-strip settings-preview-strip">
+            <strong id="difficultyValue">Normal</strong>
+            <p id="difficultyDescription">Balanced decay, balanced costs, and balanced rewards.</p>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+  </main>
+  <script src="api.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

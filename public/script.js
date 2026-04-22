@@ -384,6 +384,14 @@ const state = {
   activePetId: null,
   decodedArchive: [],
   themeKey: "sunrise",
+  auth: {
+    user: null
+  },
+  cloud: {
+    status: "idle",
+    lastSyncedAt: null,
+    pendingTimer: null
+  },
   miniGame: {
     active: false,
     mode: "quiz",
@@ -426,6 +434,7 @@ const elements = {
   difficultyBadge: document.querySelector("#difficultyBadge"),
   themeBadge: document.querySelector("#themeBadge"),
   statsGrid: document.querySelector("#statsGrid"),
+  petStatsPreview: document.querySelector("#petStatsPreview"),
   actionButtons: document.querySelectorAll(".action-button"),
   actionMetaLabels: document.querySelectorAll("[data-action-meta]"),
   actionResult: document.querySelector("#actionResult"),
@@ -459,8 +468,25 @@ const elements = {
   clearArchiveButton: document.querySelector("#clearArchiveButton"),
   loadSelectedSaveButton: document.querySelector("#loadSelectedSaveButton"),
   tabButtons: document.querySelectorAll(".tab-button"),
-  panels: document.querySelectorAll(".panel")
+  panels: document.querySelectorAll(".panel"),
+  accountPill: document.querySelector("#accountPill"),
+  openAuthModalButton: document.querySelector("#openAuthModal"),
+  accountMenu: document.querySelector("#accountMenu"),
+  accountUsername: document.querySelector("#accountUsername"),
+  cloudStatus: document.querySelector("#cloudStatus"),
+  syncNowButton: document.querySelector("#syncNowButton"),
+  logoutButton: document.querySelector("#logoutButton"),
+  authModalBackdrop: document.querySelector("#authModalBackdrop"),
+  closeAuthModalButton: document.querySelector("#closeAuthModal"),
+  authForm: document.querySelector("#authForm"),
+  authUsername: document.querySelector("#authUsername"),
+  authPassword: document.querySelector("#authPassword"),
+  authFeedback: document.querySelector("#authFeedback"),
+  authSubmit: document.querySelector("#authSubmit"),
+  authTabs: document.querySelectorAll(".auth-tab")
 };
+
+let authMode = "login";
 
 function cloneDefaultPet() {
   return structuredClone(DEFAULT_PET);
@@ -872,6 +898,40 @@ function renderStats(pet) {
   });
 }
 
+const STAT_ICONS = {
+  nutrition: "🍖",
+  energy: "⚡",
+  cleanliness: "🛁",
+  health: "❤️",
+  happiness: "😄"
+};
+
+function renderStatRings(pet) {
+  if (!elements.petStatsPreview) return;
+  if (!pet) {
+    elements.petStatsPreview.innerHTML = "";
+    return;
+  }
+  const r = 22;
+  const circ = 2 * Math.PI * r;
+  elements.petStatsPreview.innerHTML = Object.entries(pet.stats).map(([key, value]) => {
+    const pct = Math.max(0, Math.min(100, value));
+    const offset = circ - (pct / 100) * circ;
+    const color = pct >= 60 ? "#4caf50" : pct >= 30 ? "#f5a623" : "#e53935";
+    const icon = STAT_ICONS[key] || "●";
+    return `<div class="stat-ring-wrap" title="${STAT_LABELS[key]}: ${pct}/100">
+      <svg class="stat-ring-svg" viewBox="0 0 54 54" aria-hidden="true">
+        <circle cx="27" cy="27" r="${r}" class="stat-ring-track"/>
+        <circle cx="27" cy="27" r="${r}" class="stat-ring-fill"
+          style="stroke:${color};stroke-dasharray:${circ};stroke-dashoffset:${offset}"/>
+      </svg>
+      <span class="stat-ring-icon">${icon}</span>
+      <span class="stat-ring-val">${pct}</span>
+      <span class="stat-ring-label">${STAT_LABELS[key]}</span>
+    </div>`;
+  }).join("");
+}
+
 function renderActionMeta(pet) {
   elements.actionMetaLabels.forEach((label) => {
     const actionKey = label.dataset.actionMeta;
@@ -1245,6 +1305,7 @@ function renderPet() {
     elements.difficultyBadge.textContent = `Difficulty: ${getDifficultyFromSlider(elements.difficultySlider.value).label}`;
     elements.themeBadge.textContent = `Style: ${getThemeByKey(state.themeKey).label}`;
     elements.statsGrid.innerHTML = "";
+    renderStatRings(null);
     elements.shopGrid.innerHTML = "";
     elements.storeFeedback.textContent = "Create a pet to start shopping.";
     elements.costList.innerHTML = "";
@@ -1291,6 +1352,7 @@ function renderPet() {
 
   renderActionMeta(pet);
   renderStats(pet);
+  renderStatRings(pet);
   renderShop(pet);
   renderCosts(pet);
   renderReport(pet);
@@ -1313,6 +1375,7 @@ function saveAutosave() {
   } catch (error) {
     return;
   }
+  scheduleCloudSync();
 }
 
 function loadAutosave() {
@@ -1476,6 +1539,12 @@ function handleSetupSubmit(event) {
   elements.setupFeedback.textContent = `${newPet.name} was added to this save on ${difficulty.label} difficulty.`;
   elements.actionResult.textContent = "Choose the active pet from the roster, then go to the Play Room.";
   elements.storeFeedback.textContent = "Market Room is ready. Compare brands before you buy.";
+  // close the adopt modal after successful creation
+  const adoptBackdrop = document.getElementById("adoptModalBackdrop");
+  if (adoptBackdrop) {
+    adoptBackdrop.classList.remove("open");
+    adoptBackdrop.setAttribute("aria-hidden", "true");
+  }
   saveAutosave();
   renderPet();
 }
@@ -1514,6 +1583,11 @@ function handleAction(actionKey) {
   const coachData = getCoachData(pet);
   const costLine = actualCost > 0 ? `It cost ${currency(actualCost)}.` : "It cost nothing.";
   elements.actionResult.textContent = `${message} ${costLine} ${coachData.text}`;
+
+  // float feedback on the clicked action button
+  const actionBtn = document.querySelector(`[data-action="${actionKey}"]`);
+  if (actualCost > 0) floatText(actionBtn, `−${currency(actualCost)}`, "cost");
+  floatText(actionBtn, action.label === "Health Check" ? "✓ Checked" : `✓ Done`, "done");
   saveAutosave();
   renderPet();
 }
@@ -1542,6 +1616,12 @@ function handleShopPurchase(itemId) {
   progressTime(pet);
   normalizePetState(pet);
   addHistoryEntry(pet, `Bought ${item.label} from ${item.brand} for ${currency(cost)}.`);
+
+  // float feedback
+  const buyBtn = document.querySelector(`[data-shop-id="${itemId}"]`);
+  floatText(buyBtn, `−${currency(cost)}`, "cost");
+  const topEffect = Object.entries(item.effects).filter(([k]) => k !== "tricksLearned").sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+  if (topEffect) floatText(buyBtn, `+${STAT_LABELS[topEffect[0]] || topEffect[0]}`, "boost");
 
   elements.storeFeedback.textContent = `${item.label} helped ${pet.name}. It cost ${currency(cost)}.`;
   elements.actionResult.textContent = `${pet.name} used ${item.label}. ${getCoachData(pet).text}`;
@@ -1654,6 +1734,249 @@ function clearArchive() {
   elements.saveFeedback.textContent = "Archive cleared.";
 }
 
+/* ── Cloud save & authentication ───────────────────────── */
+
+function cloudAvailable() {
+  return typeof window !== "undefined" && window.CloudAPI;
+}
+
+function buildSavePayload() {
+  return {
+    version: SAVE_VERSION,
+    pets: state.pets,
+    activePetId: state.activePetId,
+    themeKey: state.themeKey
+  };
+}
+
+function setCloudStatus(status, message) {
+  state.cloud.status = status;
+  if (!elements.cloudStatus) return;
+  const labels = {
+    idle: "",
+    syncing: "Syncing…",
+    synced: message || `Synced${state.cloud.lastSyncedAt ? " " + formatTimeAgo(state.cloud.lastSyncedAt) : ""}`,
+    error: message || "Sync failed",
+    offline: "Offline save only"
+  };
+  elements.cloudStatus.textContent = labels[status] || "";
+  elements.cloudStatus.dataset.status = status;
+}
+
+function formatTimeAgo(date) {
+  const diff = Math.max(0, Date.now() - date.getTime());
+  const sec = Math.round(diff / 1000);
+  if (sec < 60) return "just now";
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} min ago`;
+  const hr = Math.round(min / 60);
+  return `${hr} hr ago`;
+}
+
+function scheduleCloudSync() {
+  if (!state.auth.user || !cloudAvailable()) return;
+  if (!hasPets()) return;
+  if (state.cloud.pendingTimer) {
+    clearTimeout(state.cloud.pendingTimer);
+  }
+  state.cloud.pendingTimer = setTimeout(() => {
+    state.cloud.pendingTimer = null;
+    syncCloudSave();
+  }, 2000);
+}
+
+async function syncCloudSave() {
+  if (!state.auth.user || !cloudAvailable()) return;
+  if (!hasPets()) return;
+  try {
+    setCloudStatus("syncing");
+    await window.CloudAPI.putSave(buildSavePayload());
+    state.cloud.lastSyncedAt = new Date();
+    setCloudStatus("synced");
+  } catch (err) {
+    console.warn("Cloud sync failed:", err);
+    setCloudStatus("error", err.message || "Sync failed");
+  }
+}
+
+async function loadCloudSave() {
+  if (!state.auth.user || !cloudAvailable()) return false;
+  try {
+    setCloudStatus("syncing", "Loading…");
+    const data = await window.CloudAPI.getSave();
+    if (!data || !data.save_data) {
+      setCloudStatus("synced", "No cloud save yet");
+      return false;
+    }
+    const saveData = normalizeSaveData(data.save_data);
+    state.pets = saveData.pets;
+    state.activePetId = saveData.activePetId;
+    if (data.save_data.themeKey) {
+      applyTheme(data.save_data.themeKey);
+    }
+    state.cloud.lastSyncedAt = data.updated_at ? new Date(data.updated_at) : new Date();
+    setCloudStatus("synced");
+    return true;
+  } catch (err) {
+    console.warn("Cloud load failed:", err);
+    setCloudStatus("error", err.message || "Could not load cloud save");
+    return false;
+  }
+}
+
+function renderAccountPill() {
+  if (!elements.openAuthModalButton || !elements.accountMenu) return;
+  if (state.auth.user) {
+    elements.openAuthModalButton.hidden = true;
+    elements.accountMenu.hidden = false;
+    if (elements.accountUsername) {
+      elements.accountUsername.textContent = "@" + state.auth.user;
+    }
+  } else {
+    elements.openAuthModalButton.hidden = false;
+    elements.accountMenu.hidden = true;
+    setCloudStatus("idle");
+  }
+}
+
+function setAuthMode(mode) {
+  authMode = mode === "register" ? "register" : "login";
+  elements.authTabs.forEach((tab) => {
+    const active = tab.dataset.authTab === authMode;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  if (elements.authSubmit) {
+    elements.authSubmit.textContent = authMode === "register" ? "Create account" : "Sign in";
+  }
+  if (elements.authPassword) {
+    elements.authPassword.setAttribute(
+      "autocomplete",
+      authMode === "register" ? "new-password" : "current-password"
+    );
+  }
+  if (elements.authFeedback) {
+    elements.authFeedback.textContent = "";
+  }
+}
+
+function openAuthModal() {
+  if (!elements.authModalBackdrop) return;
+  setAuthMode("login");
+  elements.authModalBackdrop.classList.add("open");
+  elements.authModalBackdrop.setAttribute("aria-hidden", "false");
+  if (elements.authUsername) {
+    elements.authUsername.focus();
+  }
+}
+
+function closeAuthModal() {
+  if (!elements.authModalBackdrop) return;
+  elements.authModalBackdrop.classList.remove("open");
+  elements.authModalBackdrop.setAttribute("aria-hidden", "true");
+  if (elements.authForm) {
+    elements.authForm.reset();
+  }
+  if (elements.authFeedback) {
+    elements.authFeedback.textContent = "";
+  }
+}
+
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  if (!cloudAvailable()) return;
+  const username = (elements.authUsername.value || "").trim();
+  const password = elements.authPassword.value || "";
+  if (!username || !password) {
+    elements.authFeedback.textContent = "Username and password are required.";
+    return;
+  }
+  elements.authSubmit.disabled = true;
+  elements.authFeedback.textContent = "";
+  try {
+    const result = authMode === "register"
+      ? await window.CloudAPI.register(username, password)
+      : await window.CloudAPI.login(username, password);
+    state.auth.user = result.username;
+    renderAccountPill();
+    closeAuthModal();
+
+    // Pull cloud save. If none, push current local save up.
+    const loaded = await loadCloudSave();
+    if (loaded) {
+      renderPet();
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(buildSavePayload()));
+      } catch (_err) { /* ignore */ }
+    } else if (hasPets()) {
+      await syncCloudSave();
+    }
+  } catch (err) {
+    elements.authFeedback.textContent = err.message || "Could not sign in.";
+  } finally {
+    elements.authSubmit.disabled = false;
+  }
+}
+
+async function handleLogout() {
+  if (!cloudAvailable()) return;
+  try {
+    await window.CloudAPI.logout();
+  } catch (err) {
+    console.warn("Logout failed:", err);
+  }
+  state.auth.user = null;
+  state.cloud.lastSyncedAt = null;
+  renderAccountPill();
+}
+
+async function bootstrapAuth() {
+  if (!cloudAvailable()) return;
+  try {
+    const me = await window.CloudAPI.me();
+    if (me && me.username) {
+      state.auth.user = me.username;
+      renderAccountPill();
+      const loaded = await loadCloudSave();
+      if (loaded) {
+        renderPet();
+      } else if (hasPets()) {
+        await syncCloudSave();
+      }
+    } else {
+      renderAccountPill();
+    }
+  } catch (err) {
+    console.warn("Auth bootstrap failed:", err);
+    renderAccountPill();
+  }
+}
+
+/* ── Visual effects ────────────────────────────────────── */
+function spawnRipple(btn, event) {
+  const rect = btn.getBoundingClientRect();
+  const x = (event.clientX ?? rect.left + rect.width / 2) - rect.left;
+  const y = (event.clientY ?? rect.top + rect.height / 2) - rect.top;
+  const ripple = document.createElement("span");
+  ripple.className = "btn-ripple";
+  ripple.style.left = `${x}px`;
+  ripple.style.top = `${y}px`;
+  btn.appendChild(ripple);
+  ripple.addEventListener("animationend", () => ripple.remove());
+}
+
+function floatText(anchorEl, text, type = "neutral") {
+  if (!anchorEl) return;
+  const rect = anchorEl.getBoundingClientRect();
+  const el = document.createElement("span");
+  el.className = `float-text float-text--${type}`;
+  el.textContent = text;
+  el.style.left = `${rect.left + rect.width / 2 + window.scrollX}px`;
+  el.style.top = `${rect.top + window.scrollY}px`;
+  document.body.appendChild(el);
+  el.addEventListener("animationend", () => el.remove());
+}
+
 function bindEvents() {
   elements.setupForm.addEventListener("submit", handleSetupSubmit);
   elements.difficultySlider.addEventListener("input", updateDifficultyPreview);
@@ -1666,6 +1989,12 @@ function bindEvents() {
     button.addEventListener("click", () => {
       handleAction(button.dataset.action);
     });
+  });
+
+  // Global ripple on every button
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest("button");
+    if (btn) spawnRipple(btn, e);
   });
 
   elements.shopGrid.addEventListener("click", (event) => {
@@ -1714,14 +2043,77 @@ function bindEvents() {
       setActivePanel(button.dataset.panel);
     });
   });
+
+  document.querySelectorAll(".inline-link-btn[data-goto]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setActivePanel(btn.dataset.goto);
+    });
+  });
+
+  document.querySelectorAll(".shortcut-card[data-goto]").forEach((card) => {
+    card.addEventListener("click", () => {
+      setActivePanel(card.dataset.goto);
+    });
+  });
+
+  const adoptBackdrop = document.getElementById("adoptModalBackdrop");
+  const openAdoptBtn = document.getElementById("openAdoptModal");
+  const closeAdoptBtn = document.getElementById("closeAdoptModal");
+
+  if (openAdoptBtn && adoptBackdrop) {
+    openAdoptBtn.addEventListener("click", () => {
+      adoptBackdrop.classList.add("open");
+      adoptBackdrop.setAttribute("aria-hidden", "false");
+      document.getElementById("petName").focus();
+    });
+  }
+
+  function closeAdoptModal() {
+    adoptBackdrop.classList.remove("open");
+    adoptBackdrop.setAttribute("aria-hidden", "true");
+  }
+
+  if (closeAdoptBtn) closeAdoptBtn.addEventListener("click", closeAdoptModal);
+
+  if (adoptBackdrop) {
+    adoptBackdrop.addEventListener("click", (e) => {
+      if (e.target === adoptBackdrop) closeAdoptModal();
+    });
+  }
+
+  // Auth UI
+  if (elements.openAuthModalButton) {
+    elements.openAuthModalButton.addEventListener("click", openAuthModal);
+  }
+  if (elements.closeAuthModalButton) {
+    elements.closeAuthModalButton.addEventListener("click", closeAuthModal);
+  }
+  if (elements.authModalBackdrop) {
+    elements.authModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === elements.authModalBackdrop) closeAuthModal();
+    });
+  }
+  elements.authTabs.forEach((tab) => {
+    tab.addEventListener("click", () => setAuthMode(tab.dataset.authTab));
+  });
+  if (elements.authForm) {
+    elements.authForm.addEventListener("submit", handleAuthSubmit);
+  }
+  if (elements.logoutButton) {
+    elements.logoutButton.addEventListener("click", handleLogout);
+  }
+  if (elements.syncNowButton) {
+    elements.syncNowButton.addEventListener("click", () => syncCloudSave());
+  }
 }
 
-function initialize() {
+async function initialize() {
   resetMiniGameState();
   loadSavedTheme();
   loadAutosave();
   bindEvents();
   renderPet();
+  await bootstrapAuth();
 }
 
 initialize();
