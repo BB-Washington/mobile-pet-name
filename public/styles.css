@@ -1403,6 +1403,7 @@ body[data-theme="arcade"] .float-text--done  { color: #00b8d9; }
   flex-direction: column;
   overflow: hidden;
 }
+.helpbot-panel[hidden] { display: none; }
 .helpbot-header {
   display: flex;
   align-items: center;
