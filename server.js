@@ -11,6 +11,7 @@ const FileStore = require("session-file-store")(session);
 
 const authRouter = require("./routes/auth");
 const savesRouter = require("./routes/saves");
+const chatRouter = require("./routes/chat");
 const { getDbPath } = require("./db");
 
 const app = express();
@@ -53,6 +54,7 @@ app.use(
 
 app.use("/api/auth", authRouter);
 app.use("/api/save", savesRouter);
+app.use("/api/chat", chatRouter);
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use((err, _req, res, _next) => {

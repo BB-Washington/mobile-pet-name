@@ -584,7 +584,35 @@
     </section>
 
   </main>
+  <!-- Help Bot Widget -->
+  <div class="helpbot" id="helpbot" aria-live="polite">
+    <button type="button" class="helpbot-fab" id="helpbotToggle" aria-label="Open help bot" aria-expanded="false">
+      <span class="helpbot-fab-icon" aria-hidden="true">💬</span>
+      <span class="helpbot-fab-label">Help</span>
+    </button>
+    <section class="helpbot-panel" id="helpbotPanel" hidden aria-label="Help bot">
+      <header class="helpbot-header">
+        <h3>Pet Help Bot</h3>
+        <button type="button" class="helpbot-close" id="helpbotClose" aria-label="Close help bot">✕</button>
+      </header>
+      <div class="helpbot-log" id="helpbotLog" role="log" aria-live="polite"></div>
+      <form class="helpbot-form" id="helpbotForm">
+        <input
+          type="text"
+          id="helpbotInput"
+          class="helpbot-input"
+          placeholder="Ask about the game…"
+          maxlength="1000"
+          autocomplete="off"
+          required
+        >
+        <button type="submit" class="helpbot-send" id="helpbotSend">Send</button>
+      </form>
+      <p class="helpbot-hint" id="helpbotHint">Sign in to use the help bot.</p>
+    </section>
+  </div>
   <script src="api.js"></script>
+  <script src="helpbot.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

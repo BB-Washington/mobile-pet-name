@@ -1837,6 +1837,14 @@ function renderAccountPill() {
     elements.accountMenu.hidden = true;
     setCloudStatus("idle");
   }
+  window.MobilePetAuth = {
+    getUser: function () {
+      return state.auth.user || null;
+    }
+  };
+  window.dispatchEvent(
+    new CustomEvent("mobilepet:auth", { detail: { user: state.auth.user || null } })
+  );
 }
 
 function setAuthMode(mode) {
